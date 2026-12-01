@@ -170,9 +170,9 @@ if __name__ == "__main__":
 
         recording_list = []
         time_concat_info = []
-        for start_time in start_times:
-            end_time_ = np.min([start_time + chunk_duration_s, end_time - start_time])
-            start_frame = int(start_time * fs)
+        for start_time_ in start_times:
+            end_time_ = np.min([start_time_ + chunk_duration_s, end_time - start_time])
+            start_frame = int(start_time_ * fs)
             end_frame = min(int(end_time_ * fs), recording.get_num_samples())
             if end_frame <= start_frame:
                 continue
