@@ -15,6 +15,10 @@
 					"version": "1.38.27"
 				},
 				{
+					"name": "probeinterface",
+					"version": "0.5.0"
+				},
+				{
 					"name": "s3fs",
 					"version": "2025.5.1"
 				},
