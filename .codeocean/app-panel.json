@@ -83,6 +83,19 @@
 			"type": "text",
 			"value_type": "string",
 			"default_value": "all"
+		},
+		{
+			"id": "pQ7rCw2LkV9sXn4T",
+			"name": "probe correction",
+			"description": "Check the probe geometry against probeinterface's catalog and correct it",
+			"help_text": "true: identify the probe from probe.json, and when its positions are the probeinterface catalog's shifted per shank (e.g. the 4-shank Neuropixels 2.0 written by OpenEphys.Onix1 v0.8.0 and earlier), replace them by the catalog's (250 µm shank pitch, first site at x = 0, y = 0). Any other probe is left as uploaded. false: keep the uploaded probe.",
+			"type": "list",
+			"value_type": "string",
+			"default_value": "true",
+			"extra_data": [
+				"true",
+				"false"
+			]
 		}
 	]
 }

@@ -23,6 +23,8 @@ import spikeinterface.preprocessing as spre
 
 from spikeinterface.core.core_tools import SIJsonEncoder
 
+from probe_geometry import check_serialized, correct_probe_geometry
+
 
 data_folder = Path("../data")
 results_folder = Path("../results")
@@ -80,6 +82,14 @@ shank_selection_help = (
 shank_selection_group.add_argument("--shank-selection", default="all", help=shank_selection_help)
 shank_selection_group.add_argument("static_shank_selection", nargs="?", default=None, help=shank_selection_help)
 
+probe_correction_group = parser.add_mutually_exclusive_group()
+probe_correction_help = (
+    "Whether to check the probe geometry against probeinterface's catalog and correct it when it is "
+    "the catalog layout shifted per shank, as OpenEphys.Onix1 writes it (see probe_geometry.py). Default: true"
+)
+probe_correction_group.add_argument("--probe-correction", default="true", choices=["true", "false"], help=probe_correction_help)
+probe_correction_group.add_argument("static_probe_correction", nargs="?", default=None, help=probe_correction_help)
+
 
 if __name__ == "__main__":
     args = parser.parse_args()
@@ -100,6 +110,7 @@ if __name__ == "__main__":
     SKIP_TIMES = True if args.static_skip_times and args.static_skip_times.lower() == "true" else args.skip_times
     INVERT = True if args.static_invert and args.static_invert.lower() == "true" else args.invert
     SHANK_SELECTION = args.static_shank_selection or args.shank_selection
+    PROBE_CORRECTION = (args.static_probe_correction or args.probe_correction).strip().lower() != "false"
 
     logging.basicConfig(level=logging.INFO, stream=sys.stdout, format="%(message)s")
 
@@ -111,6 +122,7 @@ if __name__ == "__main__":
     logging.info(f"\tEND_TIME_H: {END_TIME_H}")
     logging.info(f"\tINVERT: {INVERT}")
     logging.info(f"\tSHANK_SELECTION: {SHANK_SELECTION}")
+    logging.info(f"\tPROBE_CORRECTION: {PROBE_CORRECTION}")
 
     logging.info(f"Parsing CHRONIC input folder")
     recording_dict = {}
@@ -139,6 +151,22 @@ if __name__ == "__main__":
     recording_name = f"{stream_name}_recording"
     recording_full = si.load(s3_path)
     fs = recording_full.sampling_frequency
+
+    # Probe geometry: checked against probeinterface's catalog and corrected (before any
+    # slicing, so every job carries it)
+    corrected_positions = None
+    if PROBE_CORRECTION:
+        probe_correction, corrected_positions = correct_probe_geometry(recording_full)
+        logging.info(f"\tProbe correction: {probe_correction['status']}")
+        for key in ("probe_name", "model", "ground_truth", "source_layout", "shift_um", "reason"):
+            if key in probe_correction:
+                logging.info(f"\t\t{key}: {probe_correction[key]}")
+        if probe_correction["status"] == "mismatch":
+            logging.warning("\tProbe left as uploaded: it is not the catalog layout shifted per shank")
+    else:
+        probe_correction = {"status": "off"}
+        logging.info("\tProbe correction: off (probe as uploaded)")
+
     # invert the signal
     if INVERT:
         logging.info(f"\tInverting signal polarity")
@@ -269,6 +297,12 @@ if __name__ == "__main__":
         results_folder.mkdir(parents=True)
 
     for i, job_dict in enumerate(job_dict_list):
+        job_dict["probe_correction"] = probe_correction
+        if corrected_positions is not None:
+            # What downstream capsules will load: the job as written to json
+            serialized = json.loads(json.dumps(job_dict["recording_dict"], cls=SIJsonEncoder))
+            num_probes = check_serialized(serialized, corrected_positions)
+            logging.info(f"\t{job_dict['recording_name']}: corrected probe in all {num_probes} recordings of the job")
         with open(results_folder / f"job_{i}.json", "w") as f:
             json.dump(job_dict, f, indent=4, cls=SIJsonEncoder)
 
