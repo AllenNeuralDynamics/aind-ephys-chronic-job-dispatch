@@ -25,6 +25,10 @@
 				{
 					"name": "spikeinterface[full]",
 					"version": "0.105.2"
+				},
+				{
+					"name": "wavpack-numcodecs",
+					"version": "0.2.2"
 				}
 			],
 			"options": {},
