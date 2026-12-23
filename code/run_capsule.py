@@ -310,14 +310,25 @@ if __name__ == "__main__":
     ecephys_metadata_folder.mkdir()
 
     metadata_json_files = ["data_description", "subject", "rig", "session", "processing"]
+    num_metadata_downloaded = 0
     for metadata_file_name in metadata_json_files:
         try:
             key = f"{session_name}/{metadata_file_name}.json"
             s3.download_file(bucket_name, key, ecephys_metadata_folder / f'{metadata_file_name}.json')
+            num_metadata_downloaded += 1
         except Exception as e:
             # try unsigned
             try:
                 s3_unsigned.download_file(bucket_name, key, ecephys_metadata_folder / f'{metadata_file_name}.json')
+                num_metadata_downloaded += 1
             except Exception as e2:
                 logging.info(f"Could not download {metadata_file_name}.json. Error: {e2}")
+    if num_metadata_downloaded == 0:
+        # Every Code Ocean pipeline connection needs at least one file: an empty
+        # ecephys_session folder uploads nothing and fails the pipeline
+        (ecephys_metadata_folder / "no_metadata.txt").write_text(
+            f"No metadata json found at s3://{bucket_name}/{session_name}/ "
+            f"({', '.join(f'{n}.json' for n in metadata_json_files)})\n"
+        )
+        logging.info("No session metadata found: wrote ecephys_session/no_metadata.txt")
     logging.info(f"Generated {len(job_dict_list)} job config files")
